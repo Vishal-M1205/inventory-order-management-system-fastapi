@@ -10,7 +10,13 @@ from app.exceptions.custom_exception import (
 )
 from app.models.category import Category
 from app.repositories.implementations.category_repository import CategoryRepository
-from app.schemas.category import CategoryCreate, CategoryUpdate
+from app.schemas.category import (
+    CategoryCreate,
+    CategoryFilterParams,
+    CategoryResponse,
+    CategoryUpdate,
+)
+from app.schemas.common import PaginatedResponse
 
 
 class CategoryService:
@@ -54,3 +60,24 @@ class CategoryService:
                 raise NotFoundException("Category not found.")
 
             return updated_category
+
+    async def get_category_by_id(self, category_id: UUID) -> Category:
+        async with self.session.begin():
+            category = await self.category_repository.get_category_by_id(category_id)
+            if not category:
+                raise NotFoundException("Category not found.")
+            return category
+
+    async def list_categories(
+        self, filters: CategoryFilterParams
+    ) -> PaginatedResponse[CategoryResponse]:
+        async with self.session.begin():
+            categories, total = await self.category_repository.list_categories(filters)
+            return PaginatedResponse[CategoryResponse].model_validate(
+                {
+                    "items": categories,
+                    "total": total,
+                    "limit": filters.limit,
+                    "offset": filters.offset,
+                }
+            )

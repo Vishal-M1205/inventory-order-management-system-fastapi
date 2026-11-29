@@ -2,5 +2,7 @@
 __pycache__/
 .vscode/
 
+.venv
+
 migration/
 alembic.ini

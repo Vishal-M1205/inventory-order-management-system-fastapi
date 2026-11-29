@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -7,7 +9,8 @@ from app.models.roles import RoleEnum
 from app.models.users import User
 from app.repositories.implementations.role_repository import RoleRepository
 from app.repositories.implementations.user_repository import UserRepository
-from app.schemas.user import RegisterUser
+from app.schemas.common import PaginatedResponse
+from app.schemas.user import RegisterUser, UserFilterParams, UserResponse
 
 
 class UserService:
@@ -50,3 +53,24 @@ class UserService:
 
     async def register_manager(self, manager_data: RegisterUser) -> User:
         return await self._register(manager_data, RoleEnum.MANAGER)
+
+    async def get_user_by_id(self, user_id: UUID) -> User:
+        async with self.session.begin():
+            user = await self.user_repository.get_user_by_id(user_id)
+            if not user:
+                raise NotFoundException("User not found.")
+            return user
+
+    async def list_users(
+        self, filters: UserFilterParams
+    ) -> PaginatedResponse[UserResponse]:
+        async with self.session.begin():
+            users, total = await self.user_repository.list_users(filters)
+            return PaginatedResponse[UserResponse].model_validate(
+                {
+                    "items": users,
+                    "total": total,
+                    "limit": filters.limit,
+                    "offset": filters.offset,
+                }
+            )
